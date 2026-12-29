@@ -184,6 +184,7 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
           <select id="cm-acc" aria-label="Paid from"></select>
           <select id="cm-every" aria-label="How often"><option value="1">Monthly</option><option value="2">Every 2 months</option><option value="3">Every 3 months</option><option value="6">Every 6 months</option><option value="12">Yearly</option></select>
           <input id="cm-start" type="month" aria-label="First month it applies" title="First month it applies (empty = this month)">
+          <input id="cm-end" type="month" aria-label="Last month it applies" title="Last month it applies (empty = no end)">
           <label class="meta" style="display:flex;align-items:center;gap:6px"><input id="cm-optional" type="checkbox"> Only when I pay</label>
           <button type="submit">Add</button>
         </form>
@@ -342,6 +343,7 @@ const monthsBetween = (a, b) => {
   return (y2 - y1) * 12 + (m2 - m1);
 };
 const dueIn = (k, c) => {
+  if (c.endMonth && k > c.endMonth) return false;
   if (!c.createdMonth) return true;
   if (k < c.createdMonth) return false;
   return monthsBetween(c.createdMonth, k) % (c.every || 1) === 0;
@@ -647,7 +649,7 @@ $('cm-form').addEventListener('submit', e => {
   const amount = round2($('cm-amount').value);
   const day = Math.min(31, Math.max(1, parseInt($('cm-day').value, 10) || 0)) || null;
   if (!name || !(amount > 0)) return flashMsg('cm-msg', 'Give the commitment a name and an amount above zero.');
-  change(() => state.commitments.push({ id: newId(), name, amount, dueDay: day, accountId: $('cm-acc').value || '', payee: $('cm-payee').value.trim(), createdMonth: $('cm-start').value || cur, every: +$('cm-every').value || 1, optional: $('cm-optional').checked }));
+  change(() => state.commitments.push({ id: newId(), name, amount, dueDay: day, accountId: $('cm-acc').value || '', payee: $('cm-payee').value.trim(), endMonth: $('cm-end').value || null, createdMonth: $('cm-start').value || cur, every: +$('cm-every').value || 1, optional: $('cm-optional').checked }));
   e.target.reset();
   renderSelects();
 });
