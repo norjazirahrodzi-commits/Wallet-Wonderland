@@ -275,7 +275,9 @@ h3.cm-sec span{background:var(--accent-soft);color:var(--ink);border-radius:999p
           <button type="submit">Set</button>
         </form>
         <p class="meta" id="income-hint">Leave it empty to use your default income from Settings.</p>
-        <h2 style="margin-top:16px">Savings (tabung) this month</h2>
+      </div>
+      <div class="card">
+        <h2>Savings (tabung) this month</h2>
         <form id="tabung-form" class="row">
           <input id="tabung-input" type="number" step="0.01" min="0" placeholder="Amount put in tabung" aria-label="Savings this month" style="flex:1 1 140px">
           <button type="submit">Set</button>
@@ -370,10 +372,12 @@ h3.cm-sec span{background:var(--accent-soft);color:var(--ink);border-radius:999p
           <button type="button" id="copy-btn">Copy</button>
         </div>
         <textarea id="export-box" aria-label="Backup text" readonly></textarea>
+        <details class="adv"><summary>Restore from backup</summary>
         <div class="row" style="margin-top:10px">
           <textarea id="import-box" aria-label="Paste backup to import" placeholder="Paste backup text here" style="min-height:60px;flex:1 1 260px"></textarea>
           <button type="button" id="import-btn">Import</button>
         </div>
+        </details>
         <p class="msg" id="backup-msg" role="alert"></p>
         <div class="row" style="margin-top:14px">
           <button type="button" id="excel-btn">📊 Export to Excel (CSV)</button>
@@ -636,7 +640,8 @@ function renderCommits() {
     const st = kind === 'done' ? ['Ended', 'end'] : !due ? ['Not due', 'off'] : paid ? ['Paid', 'paid'] : ['Unpaid', 'unpaid'];
     const freq = c.optional ? 'Only when I pay' : c.every > 1 ? 'Every ' + c.every + ' months' : 'Monthly';
     const range = [c.createdMonth ? 'from ' + monthText(c.createdMonth) : '', c.endMonth ? 'to ' + monthText(c.endMonth) : ''].filter(Boolean).join(' ');
-    const meta = [freq, c.dueDay ? 'due day ' + c.dueDay : '', range, acc ? acc.name : ''].filter(Boolean).join(' · ');
+    const hist = Object.keys(state.paid).filter(k => state.paid[k] && state.paid[k][c.id] === true).length;
+    const meta = [freq, c.dueDay ? 'due day ' + c.dueDay : '', range, acc ? acc.name : '', hist ? 'paid in ' + hist + (hist > 1 ? ' months' : ' month') : ''].filter(Boolean).join(' · ');
     return `<li class="item cm-row ${st[1]}">
       <input type="checkbox" data-paid="${esc(c.id)}" ${paid ? 'checked' : ''} ${due && kind !== 'done' ? '' : 'disabled'} aria-label="Paid: ${esc(c.name)}">
       <div class="grow"><b>${esc(c.name)}</b><span class="meta">${esc(meta)}</span></div>
@@ -973,8 +978,8 @@ $('reset-btn').addEventListener('click', e => {
   save();
 });
 
-const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'home','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
-const TABS = [['home','Overview'],['spend','Transactions'],['commit','Commitments'],['settings','Settings']];
+const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'save','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
+const TABS = [['home','Overview'],['spend','Transactions'],['commit','Commitments'],['save','Savings'],['settings','Settings']];
 function showView(v) {
   document.querySelectorAll('[data-tab]').forEach(el => { el.hidden = el.dataset.tab !== v; });
   document.querySelectorAll('.tabs [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
@@ -987,7 +992,7 @@ function setupTabs() {
     if (t) card.dataset.tab = t;
   });
   $('tiles').dataset.tab = 'home';
-  $('goal').dataset.tab = 'home';
+  $('goal').dataset.tab = 'save';
   $('settings').dataset.tab = 'settings';
   $('settings').open = true;
   const nav = document.createElement('nav');
