@@ -110,6 +110,8 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
 .tabs button{border:0;background:transparent;border-radius:999px;padding:8px 18px;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 [hidden]{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:10px;box-shadow:0 14px 34px -12px rgba(0,0,0,.45);font-size:14px;font-weight:600;z-index:50}
+.toast.error{background:var(--spend);color:#fff}
 .brand{display:flex;align-items:center;gap:14px}
 .logo{width:72px;height:72px;border-radius:18px;object-fit:cover;box-shadow:0 10px 24px -12px rgba(70,40,200,.5);flex:none}
 @media (max-width:480px){.logo{width:56px;height:56px}}
@@ -516,6 +518,23 @@ function renderChart() {
 }
 
 /* ---------- saving ---------- */
+let toastTimer = null;
+function toast(text, isError) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+  }
+  t.textContent = text;
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 9000 : 5000);
+}
+window.addEventListener('error', e => toast('Something went wrong: ' + (e.message || 'unknown error') + '. Reload the page.', true));
+window.addEventListener('unhandledrejection', e => toast('Something went wrong: ' + ((e.reason && e.reason.message) || 'unknown error') + '.', true));
 function setStatus(t) { $('status').textContent = t; }
 function setBanner(text, isError) {
   const b = $('banner');
@@ -542,6 +561,7 @@ function flush() {
       setStatus('Saved at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
       setStatus('Could not save. Check your connection; your last saved copy is still safe.');
+      toast('Could not save your changes. Check your connection and try again.', true);
     }
   });
 }
@@ -585,6 +605,7 @@ async function init() {
   finishSetup();
 }
 function finishSetup() {
+  if (loaded) toast('Loaded ' + state.commitments.length + ' commitments and ' + state.txs.length + ' transactions (' + (mode === 'db' ? 'saved to your account' : 'saved in this browser') + ').');
   $('tx-date').value = todayISO();
   $('set-currency').value = state.currency;
   $('set-income').value = state.defaultIncome || '';
@@ -700,9 +721,9 @@ $('copy-btn').addEventListener('click', async () => {
 });
 $('import-btn').addEventListener('click', () => {
   let parsed;
-  try { parsed = JSON.parse($('import-box').value); } catch (err) { return flashMsg('backup-msg', 'That is not valid backup text.'); }
-  if (!parsed || !Array.isArray(parsed.txs)) return flashMsg('backup-msg', 'That backup has no transactions list.');
-  if (!confirmArm('import')) return;
+  try { parsed = JSON.parse($('import-box').value); }
+  catch (err) { toast('Import failed: the text is not valid backup data. Paste the whole text again.', true); return flashMsg('backup-msg', 'That is not valid backup text.'); }
+  if (!parsed || !Array.isArray(parsed.txs)) { toast('Import failed: this backup has no transactions list.', true); return flashMsg('backup-msg', 'That backup has no transactions list.'); }
   state = normalize(parsed);
   $('import-box').value = '';
   $('set-currency').value = state.currency;
@@ -711,6 +732,7 @@ $('import-btn').addEventListener('click', () => {
   renderAll();
   save();
   flashMsg('backup-msg', 'Backup imported.');
+  toast('Imported ' + state.commitments.length + ' commitments and ' + state.txs.length + ' transactions.');
 });
 function confirmArm(what) {
   if (armed === what) { armed = false; return true; }
