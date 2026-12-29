@@ -285,7 +285,7 @@ const CAT_COLOR = {
 };
 
 let state = blank();
-let cur = monthKey(new Date());
+let cur;
 let mode = 'none';          // 'db' | 'local'
 let docRef = null;
 let loaded = false;
@@ -300,6 +300,7 @@ const round2 = n => Math.round((+n || 0) * 100) / 100;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const todayISO = () => { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); };
 const monthKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+cur = monthKey(new Date());
 const shiftMonth = (k, n) => { const [y, m] = k.split('-').map(Number); return monthKey(new Date(y, m - 1 + n, 1)); };
 const monthLabel = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); };
 const monthShort = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'short' }); };
