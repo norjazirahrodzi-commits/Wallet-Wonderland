@@ -110,6 +110,7 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
 .howto-steps{display:grid;gap:10px;padding-left:22px;margin:4px 0 12px}
 .howto-steps li::marker{color:var(--accent);font-weight:700}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -181,7 +182,7 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
           <button type="submit">Add</button>
         </form>
         <p class="msg" id="cm-msg" role="alert"></p>
-        <div class="row" style="margin-top:10px"><button type="button" id="sync-btn">Check bank emails now</button></div>
+        <div class="row" style="margin-top:10px"><button type="button" id="gmail-btn">Connect Gmail</button> <button type="button" id="sync-btn">Check bank emails now</button></div>
         <p class="msg" id="sync-msg" role="status"></p>
       </div>
 
@@ -754,24 +755,70 @@ function setupTabs() {
   try { saved = localStorage.getItem('monthly-money-view') || 'home'; } catch (e) {}
   showView(TABS.some(t => t[0] === saved) ? saved : 'home');
 }
+const GMAIL_CLIENT_ID = '650024580827-fi4u7vilpg04ic4p30n70haaekumc4j1.apps.googleusercontent.com';
+let gmailToken = null;
+let tokenClient = null;
+function connectGmail() {
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    $('sync-msg').textContent = 'Google sign-in has not loaded. Reload the page and try again.';
+    return;
+  }
+  tokenClient = tokenClient || google.accounts.oauth2.initTokenClient({
+    client_id: GMAIL_CLIENT_ID,
+    scope: 'https://www.googleapis.com/auth/gmail.readonly',
+    callback: r => {
+      if (r && r.access_token) {
+        gmailToken = r.access_token;
+        $('sync-msg').textContent = 'Gmail connected. Checking bank emails…';
+        checkBankEmails();
+      } else {
+        $('sync-msg').textContent = 'Gmail was not connected.';
+      }
+    }
+  });
+  tokenClient.requestAccessToken();
+}
+async function gmailGet(url) {
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + gmailToken } });
+  if (!r.ok) { const e = new Error('gmail'); e.status = r.status; throw e; }
+  return r.json();
+}
+async function fetchBimbDirect() {
+  const q = encodeURIComponent('from:alert@bimb.com newer_than:45d');
+  const list = await gmailGet('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&q=' + q);
+  const out = [];
+  for (const m of (list.messages || [])) {
+    const d = await gmailGet('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + m.id + '?format=metadata&metadataHeaders=Subject&metadataHeaders=From');
+    const h = {};
+    for (const x of ((d.payload && d.payload.headers) || [])) h[x.name.toLowerCase()] = x.value;
+    const myt = new Date(+d.internalDate + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    out.push({ text: (h.subject || '') + ' ' + (d.snippet || ''), date: myt, sender: h.from || '' });
+  }
+  return out;
+}
 async function checkBankEmails() {
   if (!loaded) return;
   const msg = $('sync-msg');
   let mcp = null;
   try { mcp = await withTimeout(window.claude?.use?.('mcp'), 8000); } catch (e) { mcp = null; }
-  if (!mcp) { msg.textContent = 'Bank email check is not available here. Tick by hand.'; return; }
-  let payload;
-  try {
-    const gmail = await mcp.server('Gmail');
-    payload = await gmail.search_threads({ query: 'from:alert@bimb.com newer_than:45d', pageSize: 50, view: 'THREAD_VIEW_MINIMAL' });
-  } catch (e) {
-    msg.textContent = 'Could not read Gmail. Check the Gmail connector is connected.';
-    return;
+  let emails = null;
+  if (mcp) {
+    try {
+      const gmail = await mcp.server('Gmail');
+      const payload = await gmail.search_threads({ query: 'from:alert@bimb.com newer_than:45d', pageSize: 50, view: 'THREAD_VIEW_MINIMAL' });
+      emails = [];
+      for (const t of ((payload && payload.threads) || [])) {
+        for (const m of (t.messages || [])) emails.push({ text: (m.subject || '') + ' ' + (m.snippet || ''), date: (m.date || '').slice(0, 10), sender: m.sender || '' });
+      }
+    } catch (e) { emails = null; }
   }
-  const emails = [];
-  for (const t of ((payload && payload.threads) || [])) {
-    for (const m of (t.messages || [])) {
-      emails.push({ text: (m.subject || '') + ' ' + (m.snippet || ''), date: (m.date || '').slice(0, 10), sender: m.sender || '' });
+  if (!emails) {
+    if (!gmailToken) { msg.textContent = 'Press "Connect Gmail" first, then check again.'; return; }
+    try { emails = await fetchBimbDirect(); }
+    catch (e) {
+      if (e && e.status === 401) gmailToken = null;
+      msg.textContent = 'Could not read Gmail. Press "Connect Gmail" and try again.';
+      return;
     }
   }
   let added = 0;
@@ -789,9 +836,9 @@ async function checkBankEmails() {
   msg.textContent = added ? 'Ticked ' + added + ' from bank emails. Untick any that are wrong.' : 'Nothing new to tick from bank emails.';
 }
 $('sync-btn').addEventListener('click', checkBankEmails);
+$('gmail-btn').addEventListener('click', connectGmail);
 setupTabs();
 init();
-setTimeout(checkBankEmails, 4000);
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
