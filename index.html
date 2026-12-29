@@ -564,7 +564,7 @@ function renderChart() {
   for (let i = 5; i >= 0; i--) keys.push(shiftMonth(cur, -i));
   const vals = keys.map(k => hasData(k) ? stats(k).left : 0);
   const max = Math.max(1, ...vals.map(v => Math.abs(v)));
-  const W = 600, H = 215, base = 105, scale = 75 / max, slot = W / 6;
+  const W = 600, H = 200, base = 158, scale = 112 / max, slot = W / 6;
   let out = `<defs>
     <linearGradient id="gSave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe3a8"/><stop offset="1" stop-color="#00b38a"/></linearGradient>
     <linearGradient id="gSpend" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7fa8"/><stop offset="1" stop-color="#ff3d7f"/></linearGradient>
@@ -576,10 +576,15 @@ function renderChart() {
     const x = i * slot + slot / 2;
     const y = v >= 0 ? base - h : base;
     const isNow = k === cur;
-    const fill = v >= 0 ? 'url(#gSave)' : 'url(#gSpend)';
-    out += `<rect x="${x - 22}" y="${y}" width="44" height="${Math.max(h, 2)}" rx="12" fill="${fill}" opacity="${isNow ? 1 : 0.8}"/>`;
-    out += `<text x="${x}" y="${v >= 0 ? base - h - 8 : base + h + 16}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${Math.round(v).toLocaleString('en-US')}</text>`;
-    out += `<text x="${x}" y="${H - 6}" text-anchor="middle" style="${isNow ? 'font-weight:700;fill:var(--ink)' : ''}">${esc(monthShort(k))}${isNow ? ' ●' : ''}</text>`;
+    const empty = !hasData(k);
+    const fill = empty ? 'var(--line)' : v >= 0 ? 'url(#gSave)' : 'url(#gSpend)';
+    const barH = empty ? 4 : Math.max(h, 4);
+    const barY = empty ? base - 4 : (v >= 0 ? base - barH : base);
+    out += `<rect x="${x - 22}" y="${barY}" width="44" height="${barH}" rx="10" fill="${fill}" opacity="${isNow || empty ? 1 : 0.75}"/>`;
+    const label = empty ? '–' : Math.round(v).toLocaleString('en-US');
+    const ly = empty ? base - 12 : (v >= 0 ? base - barH - 8 : base + barH + 16);
+    out += `<text x="${x}" y="${ly}" text-anchor="middle" style="font-family:var(--body);font-size:13px;font-weight:700;fill:var(--ink)">${label}</text>`;
+    out += `<text x="${x}" y="${H - 6}" text-anchor="middle" style="font-family:var(--body);font-size:13px;font-weight:${isNow ? 800 : 500};fill:${isNow ? 'var(--ink)' : 'var(--muted)'}">${esc(monthShort(k))}${isNow ? ' ●' : ''}</text>`;
   });
   $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Left to save for the last six months" style="width:100%;height:auto">${out}</svg>`;
 }
