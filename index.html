@@ -422,6 +422,11 @@ function renderSelects() {
 function renderTiles() {
   const s = stats(cur);
   const expenses = monthTxs(cur).filter(t => t.type === 'expense').length;
+  const due = state.commitments.filter(c => c.optional ? isPaid(cur, c.id) : dueIn(cur, c));
+  const paidBills = due.filter(c => isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
+  const unpaidBills = due.filter(c => !isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
+  const leftNow = s.income - s.spend - paidBills;
+  const leftPct = s.income > 0 ? leftNow / s.income * 100 : 0;
   $('tiles').innerHTML = `
     <div class="card tile"><div class="label">Income</div><div class="val">${esc(fmt(s.income))}</div>
       <div class="meta">${s.extraIn ? 'Includes ' + esc(fmt(s.extraIn)) + ' extra' : 'Salary and extra income'}</div></div>
@@ -429,8 +434,8 @@ function renderTiles() {
       <div class="meta">${paidCount()} of ${state.commitments.length} paid this month</div></div>
     <div class="card tile"><div class="label">Spending</div><div class="val" style="color:var(--spend)">${esc(fmt(s.spend))}</div>
       <div class="meta">${expenses} ${expenses === 1 ? 'expense' : 'expenses'} logged</div></div>
-    <div class="card tile hero"><div class="label">Left to save</div><div class="val">${esc(fmt(s.left))}</div>
-      <div class="meta">${s.rate.toFixed(1)}% of income this month</div></div>`;
+    <div class="card tile hero"><div class="label">Left to save</div><div class="val">${esc(fmt(leftNow))}</div>
+      <div class="meta">${leftPct.toFixed(1)}% of income now · ${esc(fmt(unpaidBills))} still to pay</div></div>`;
 }
 function renderTxs() {
   const list = monthTxs(cur).sort((a, b) => b.date.localeCompare(a.date));
