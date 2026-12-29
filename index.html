@@ -139,6 +139,13 @@ input,select{border-radius:12px}
 .bar{height:10px}
 .tabs{box-shadow:0 12px 30px -20px rgba(70,40,200,.5)}
 h2{font-size:19px}
+details.add-cm{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+details.add-cm summary{list-style:none;cursor:pointer;color:var(--accent);font-family:var(--body);font-size:14px;font-weight:700;padding:6px 0}
+details.add-cm summary::-webkit-details-marker{display:none}
+details.add-cm[open] summary{margin-bottom:4px}
+#cm-list .item .amt{color:var(--commit);font-size:16px}
+#cm-list .item input[type="checkbox"]{accent-color:var(--save)}
+#cm-list .item .meta{font-size:12px}
 #tiles{grid-template-columns:1fr 1fr}
 @media (max-width:520px){#tiles{grid-template-columns:1fr}}
 .hero-bal{grid-column:1/-1;background:linear-gradient(135deg,#2e2350,#4a2f6e);color:#fff;border:0;padding:22px;box-shadow:0 22px 44px -22px rgba(46,35,80,.8)}
@@ -217,7 +224,8 @@ h2{font-size:19px}
         <h2>Monthly commitments</h2>
         <p class="meta" style="margin:-6px 0 10px">Tick each month once you have paid it.</p>
         <ul class="list" id="cm-list"></ul>
-        <form id="cm-form" class="row" style="margin-top:14px">
+        <details class="add-cm"><summary>+ Add a commitment</summary>
+        <form id="cm-form" class="row" style="margin-top:12px">
           <input id="cm-name" type="text" maxlength="60" placeholder="Rent, loan, phone plan" aria-label="Commitment name" required style="flex:1 1 150px">
           <input id="cm-amount" type="number" step="0.01" min="0" placeholder="0.00" aria-label="Monthly amount" required style="width:110px">
           <input id="cm-day" type="number" min="1" max="31" placeholder="Due day" aria-label="Due day" style="width:96px">
@@ -229,14 +237,10 @@ h2{font-size:19px}
           <label class="meta" style="display:flex;align-items:center;gap:6px"><input id="cm-optional" type="checkbox"> Only when I pay</label>
           <button type="submit">Add</button>
         </form>
+        </details>
         <p class="msg" id="cm-msg" role="alert"></p>
         <div class="row" style="margin-top:10px"><button type="button" id="gmail-btn">Connect Gmail</button> <button type="button" id="sync-btn">Check bank emails now</button></div>
         <p class="msg" id="sync-msg" role="status"></p>
-      </div>
-
-      <div class="card">
-        <h2>Where the money goes</h2>
-        <div class="brk" id="breakdown"></div>
       </div>
 
       <div class="card">
@@ -442,7 +446,6 @@ function renderAll() {
   renderTxs();
   renderCommits();
   renderAccounts();
-  renderBreakdown();
   renderGoal();
   renderChart();
 }
@@ -562,15 +565,21 @@ function renderChart() {
   const vals = keys.map(k => hasData(k) ? stats(k).left : 0);
   const max = Math.max(1, ...vals.map(v => Math.abs(v)));
   const W = 600, H = 215, base = 105, scale = 75 / max, slot = W / 6;
-  let out = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--line)"/>`;
+  let out = `<defs>
+    <linearGradient id="gSave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe3a8"/><stop offset="1" stop-color="#00b38a"/></linearGradient>
+    <linearGradient id="gSpend" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7fa8"/><stop offset="1" stop-color="#ff3d7f"/></linearGradient>
+  </defs>
+  <line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:var(--line)" stroke-dasharray="4 6"/>`;
   keys.forEach((k, i) => {
     const v = vals[i];
     const h = Math.abs(v) * scale;
     const x = i * slot + slot / 2;
     const y = v >= 0 ? base - h : base;
-    out += `<rect x="${x - 22}" y="${y}" width="44" height="${Math.max(h, 1)}" rx="4" style="fill:${v >= 0 ? 'var(--save)' : 'var(--spend)'}"/>`;
-    out += `<text x="${x}" y="${v >= 0 ? base - h - 6 : base + h + 14}" text-anchor="middle">${Math.round(v)}</text>`;
-    out += `<text x="${x}" y="${H - 6}" text-anchor="middle">${esc(monthShort(k))}</text>`;
+    const isNow = k === cur;
+    const fill = v >= 0 ? 'url(#gSave)' : 'url(#gSpend)';
+    out += `<rect x="${x - 22}" y="${y}" width="44" height="${Math.max(h, 2)}" rx="12" fill="${fill}" opacity="${isNow ? 1 : 0.8}"/>`;
+    out += `<text x="${x}" y="${v >= 0 ? base - h - 8 : base + h + 16}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${Math.round(v).toLocaleString('en-US')}</text>`;
+    out += `<text x="${x}" y="${H - 6}" text-anchor="middle" style="${isNow ? 'font-weight:700;fill:var(--ink)' : ''}">${esc(monthShort(k))}${isNow ? ' ●' : ''}</text>`;
   });
   $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Left to save for the last six months" style="width:100%;height:auto">${out}</svg>`;
 }
