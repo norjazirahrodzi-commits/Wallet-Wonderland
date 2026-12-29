@@ -139,6 +139,17 @@ input,select{border-radius:12px}
 .bar{height:10px}
 .tabs{box-shadow:0 12px 30px -20px rgba(70,40,200,.5)}
 h2{font-size:19px}
+#tiles{grid-template-columns:1fr 1fr}
+@media (max-width:520px){#tiles{grid-template-columns:1fr}}
+.hero-bal{grid-column:1/-1;background:linear-gradient(135deg,#2e2350,#4a2f6e);color:#fff;border:0;padding:22px;box-shadow:0 22px 44px -22px rgba(46,35,80,.8)}
+.hb-label{font-size:13px;opacity:.8}
+.hb-val{font-family:var(--display);font-size:38px;font-weight:700;margin:4px 0 14px;font-variant-numeric:tabular-nums}
+.hb-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hb-box{background:rgba(255,255,255,.12);border-radius:12px;padding:12px}
+.hb-box span{display:block;font-size:12px;opacity:.85}
+.hb-box b{font-size:16px;font-variant-numeric:tabular-nums}
+.hb-meta{font-size:12px;opacity:.75;margin-top:12px}
+.tiles .tile::before{display:block}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -194,6 +205,12 @@ h2{font-size:19px}
           <button type="submit">Set</button>
         </form>
         <p class="meta" id="income-hint">Leave it empty to use your default income from Settings.</p>
+        <h2 style="margin-top:16px">Savings (tabung) this month</h2>
+        <form id="tabung-form" class="row">
+          <input id="tabung-input" type="number" step="0.01" min="0" placeholder="Amount put in tabung" aria-label="Savings this month" style="flex:1 1 140px">
+          <button type="submit">Set</button>
+        </form>
+        <p class="meta">Type the total for this month. Set 0 to clear it.</p>
       </div>
 
       <div class="card">
@@ -330,7 +347,7 @@ const fmt = n => state.currency + ' ' + round2(n).toLocaleString('en-US', { mini
 const withTimeout = (p, ms) => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(null), ms))]);
 
 function blank() {
-  return { v: 1, currency: 'RM', defaultIncome: 0, goal: 0, accounts: [], commitments: [], paid: {}, incomes: {}, txs: [] };
+  return { v: 1, currency: 'RM', defaultIncome: 0, goal: 0, accounts: [], commitments: [], paid: {}, incomes: {}, savings: {}, txs: [] };
 }
 function normalize(s) {
   const b = blank();
@@ -343,6 +360,7 @@ function normalize(s) {
     commitments: Array.isArray(s.commitments) ? s.commitments : [],
     paid: s.paid && typeof s.paid === 'object' ? s.paid : {},
     incomes: s.incomes && typeof s.incomes === 'object' ? s.incomes : {},
+    savings: s.savings && typeof s.savings === 'object' ? s.savings : {},
     txs: Array.isArray(s.txs) ? s.txs : []
   });
 }
@@ -386,8 +404,9 @@ function stats(k) {
   const spend = txs.filter(t => t.type === 'expense').reduce((a, t) => a + (+t.amount || 0), 0);
   const income = incomeOf(k) + extraIn;
   const commit = commitTotal(k);
-  const left = income - commit - spend;
-  return { income, spend, commit, left, extraIn, rate: income > 0 ? left / income * 100 : 0 };
+  const saved = +((state.savings || {})[k]) || 0;
+  const left = income - commit - spend - saved;
+  return { income, spend, commit, saved, left, extraIn, rate: income > 0 ? left / income * 100 : 0 };
 }
 function hasData(k) { return (k in state.incomes) || monthTxs(k).length > 0 || (k in state.paid); }
 function savedSoFar() {
@@ -447,17 +466,28 @@ function renderTiles() {
   const due = state.commitments.filter(c => c.optional ? isPaid(cur, c.id) : dueIn(cur, c));
   const paidBills = due.filter(c => isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
   const unpaidBills = due.filter(c => !isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
-  const leftNow = s.income - s.spend - paidBills;
+  const saved = s.saved || 0;
+  const leftNow = s.income - s.spend - paidBills - saved;
+  const outNow = paidBills + s.spend + saved;
   const leftPct = s.income > 0 ? leftNow / s.income * 100 : 0;
   $('tiles').innerHTML = `
-    <div class="card tile"><div class="label">Income</div><div class="val">${esc(fmt(s.income))}</div>
+    <div class="card hero-bal">
+      <div class="hb-label">Available balance</div>
+      <div class="hb-val">${esc(fmt(leftNow))}</div>
+      <div class="hb-row">
+        <div class="hb-box"><span>💚 Money in</span><b>${esc(fmt(s.income))}</b></div>
+        <div class="hb-box"><span>💗 Money out</span><b>${esc(fmt(outNow))}</b></div>
+      </div>
+      <div class="hb-meta">${leftPct.toFixed(1)}% of income now · ${esc(fmt(unpaidBills))} still to pay</div>
+    </div>
+    <div class="card tile"><div class="label">💵 Income</div><div class="val">${esc(fmt(s.income))}</div>
       <div class="meta">${s.extraIn ? 'Includes ' + esc(fmt(s.extraIn)) + ' extra' : 'Salary and extra income'}</div></div>
-    <div class="card tile"><div class="label">Commitments</div><div class="val" style="color:var(--commit)">${esc(fmt(s.commit))}</div>
-      <div class="meta">${paidCount()} of ${state.commitments.length} paid this month</div></div>
-    <div class="card tile"><div class="label">Spending</div><div class="val" style="color:var(--spend)">${esc(fmt(s.spend))}</div>
+    <div class="card tile"><div class="label">👛 Spending</div><div class="val" style="color:var(--spend)">${esc(fmt(s.spend))}</div>
       <div class="meta">${expenses} ${expenses === 1 ? 'expense' : 'expenses'} logged</div></div>
-    <div class="card tile hero"><div class="label">Left to save</div><div class="val">${esc(fmt(leftNow))}</div>
-      <div class="meta">${leftPct.toFixed(1)}% of income now · ${esc(fmt(unpaidBills))} still to pay</div></div>`;
+    <div class="card tile"><div class="label">📋 Commitments</div><div class="val" style="color:var(--commit)">${esc(fmt(s.commit))}</div>
+      <div class="meta">${paidCount()} of ${state.commitments.length} paid this month</div></div>
+    <div class="card tile"><div class="label">🐷 Savings (tabung)</div><div class="val" style="color:var(--save)">${esc(fmt(saved))}</div>
+      <div class="meta">Put in your tabung this month</div></div>`;
 }
 function renderTxs() {
   const list = monthTxs(cur).sort((a, b) => b.date.localeCompare(a.date));
@@ -787,7 +817,7 @@ $('reset-btn').addEventListener('click', e => {
   save();
 });
 
-const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
+const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'home','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
 const TABS = [['home','Overview'],['spend','Spending'],['commit','Commitments'],['settings','Settings']];
 function showView(v) {
   document.querySelectorAll('[data-tab]').forEach(el => { el.hidden = el.dataset.tab !== v; });
@@ -894,6 +924,12 @@ async function checkBankEmails() {
   if (added) { renderAll(); save(); }
   msg.textContent = added ? 'Ticked ' + added + ' from bank emails. Untick any that are wrong.' : 'Nothing new to tick from bank emails.';
 }
+$('tabung-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = round2($('tabung-input').value);
+  change(() => { state.savings = state.savings || {}; state.savings[cur] = v; });
+  $('tabung-input').value = '';
+});
 $('sync-btn').addEventListener('click', checkBankEmails);
 $('gmail-btn').addEventListener('click', connectGmail);
 setupTabs();
