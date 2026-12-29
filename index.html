@@ -107,6 +107,8 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
 .tabs button{border:0;background:transparent;border-radius:999px;padding:8px 18px;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 [hidden]{display:none!important}
+.howto-steps{display:grid;gap:10px;padding-left:22px;margin:4px 0 12px}
+.howto-steps li::marker{color:var(--accent);font-weight:700}
 </style>
 </head>
 <body>
@@ -208,6 +210,20 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
     <h2>Last six months: left to save</h2>
     <div id="chart"></div>
   </section>
+
+  <details class="card" id="howto" data-tab="home">
+    <summary>How to use this app</summary>
+    <ol class="howto-steps">
+      <li><b>Add your accounts.</b> Go to <i>Commitments</i> and add each bank or e-wallet you use, such as TNG. Add an opening balance if you want balances to be right.</li>
+      <li><b>Add your monthly bills.</b> In <i>Commitments</i>, add each bill with its amount and due day. Pick the account you pay it from. For bills you don't always pay, tick <i>Only when I pay</i>. For bills that aren't monthly, choose how often in the list.</li>
+      <li><b>Each month, enter your income.</b> Go to <i>Overview</i> and type your salary in the Income box, then press Set.</li>
+      <li><b>Log spending as it happens.</b> Go to <i>Spending</i>, fill in the form and press Add. Choose the account you used.</li>
+      <li><b>Tick bills when you pay them.</b> In <i>Commitments</i>, tick the box for the month. Untick it if the payment didn't go through.</li>
+      <li><b>Check what's left.</b> <i>Overview</i> shows <b>Left to save</b>: income, minus bills, minus spending.</li>
+      <li><b>Back up now and then.</b> In <i>Settings</i>, press Show backup text and keep a copy somewhere safe.</li>
+    </ol>
+    <p class="meta">Your data is saved in this browser only. Use a backup if you change phone or clear your browser.</p>
+  </details>
 
   <details class="card" id="settings">
     <summary>Settings and backup</summary>
