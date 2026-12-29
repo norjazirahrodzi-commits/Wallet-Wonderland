@@ -428,7 +428,7 @@ const fmt = n => state.currency + ' ' + round2(n).toLocaleString('en-US', { mini
 const withTimeout = (p, ms) => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(null), ms))]);
 
 function blank() {
-  return { v: 1, currency: 'RM', defaultIncome: 0, goal: 0, accounts: [], commitments: [], paid: {}, incomes: {}, savings: {}, txs: [] };
+  return { v: 1, currency: 'RM', defaultIncome: 0, goal: 0, accounts: [], commitments: [], paid: {}, incomes: {}, savings: {}, seen: [], txs: [] };
 }
 function normalize(s) {
   const b = blank();
@@ -442,6 +442,7 @@ function normalize(s) {
     paid: s.paid && typeof s.paid === 'object' ? s.paid : {},
     incomes: s.incomes && typeof s.incomes === 'object' ? s.incomes : {},
     savings: s.savings && typeof s.savings === 'object' ? s.savings : {},
+    seen: Array.isArray(s.seen) ? s.seen : [],
     txs: Array.isArray(s.txs) ? s.txs : []
   });
 }
@@ -486,8 +487,11 @@ function stats(k) {
   const income = incomeOf(k) + extraIn;
   const commit = commitTotal(k);
   const saved = +((state.savings || {})[k]) || 0;
-  const left = income - commit - spend - saved;
-  return { income, spend, commit, saved, left, extraIn, rate: income > 0 ? left / income * 100 : 0 };
+  const paidBills = state.commitments
+    .filter(c => (c.optional ? isPaid(k, c.id) : dueIn(k, c)) && isPaid(k, c.id))
+    .reduce((a, c) => a + (+c.amount || 0), 0);
+  const left = income - paidBills - spend - saved;
+  return { income, spend, commit, paidBills, saved, left, extraIn, rate: income > 0 ? left / income * 100 : 0 };
 }
 function hasData(k) { return (k in state.incomes) || monthTxs(k).length > 0 || (k in state.paid); }
 function savedSoFar() {
@@ -978,7 +982,7 @@ $('reset-btn').addEventListener('click', e => {
   save();
 });
 
-const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'save','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
+const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'save','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'settings','Last six months: left to save':'home'};
 const TABS = [['home','Overview'],['spend','Transactions'],['commit','Commitments'],['save','Savings'],['settings','Settings']];
 function showView(v) {
   document.querySelectorAll('[data-tab]').forEach(el => { el.hidden = el.dataset.tab !== v; });
@@ -1077,13 +1081,51 @@ async function checkBankEmails() {
     const amt = 'RM' + (+c.amount).toFixed(2);
     const hits = emails.filter(e => e.sender.includes('bimb') && /Successful/i.test(e.text) && e.text.includes(amt) && e.text.toLowerCase().includes(c.payee.toLowerCase()));
     if (hits.length !== 1) continue;
+    hits[0].used = true;
     const month = hits[0].date.slice(0, 7);
     if (!month || (c.createdMonth && month < c.createdMonth)) continue;
     state.paid[month] = state.paid[month] || {};
     if (state.paid[month][c.id] === undefined) { state.paid[month][c.id] = true; added++; }
   }
-  if (added) { renderAll(); save(); }
-  msg.textContent = added ? 'Ticked ' + added + ' from bank emails. Untick any that are wrong.' : 'Nothing new to tick from bank emails.';
+  // Card purchases and online/QR/FPX payments become spending (not commitments, not transfers).
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const isoOf = (d, m, y) => (y.length === 2 ? 2000 + +y : +y) + '-' + pad(MON[m.toLowerCase()]) + '-' + pad(+d);
+  const CAT_RULES = [
+    [/KFC|MCD|MCDONALD|DELIVERY HERO|FOOD|RESTO|REST\b|CHECKERS|MYDIN|LOTUS|GIANT|GROCER|PIZZA|KOPI|CAFE|BAKERY/i, 'Food'],
+    [/PETRON|PETRONAS|SHELL|BHP|GRAB|TOLL|SMART TAG|PARKING|LRT|MRT|KTM|RAPID/i, 'Transport'],
+    [/SHOPEE|TIKTOK|PIPO|LAZADA|MR ?DIY|UNIQLO|ZARA|DAISO|SHOP/i, 'Shopping'],
+    [/MAXIS|HOTLINK|UNIFI|TNB|SYABAS|ASTRO|NETFLIX|GOOGLE|SPOTIFY|YOUTUBE|CELCOM|DIGI/i, 'Bills & utilities'],
+    [/PHARMACY|GUARDIAN|WATSONS|CLINIC|HOSPITAL|KLINIK/i, 'Health'],
+  ];
+  const payees = state.commitments.map(c => (c.payee || '').trim().toLowerCase()).filter(Boolean);
+  let spendAdded = 0;
+  emails.forEach(e => {
+    if (e.used || !/bimb/i.test(e.sender || '')) return;
+    const t = (e.text || '').replace(/&amp;/g, '&');
+    let kind = null, amt = '', date = '', desc = '';
+    let m = t.match(/purchase using Card \*+\d+ with the amount of RM\s?([\d,]+\.\d{2}) on (\d{1,2})-([A-Za-z]{3})-(\d{2}) [\d:]+ at (.+?)(?:\. | DID NOT|$)/i);
+    if (m) { kind = 'card'; amt = m[1]; date = isoOf(m[2], m[3], m[4]); desc = m[5]; }
+    else {
+      m = t.match(/Your (?:FPX|QR|Online Banking \/ Wallet) payment of RM\s?([\d,]+\.\d{2}) to (.+?) on (\d{1,2}) ([A-Za-z]{3}) (\d{4})/i);
+      if (m) { kind = 'pay'; amt = m[1]; desc = m[2]; date = isoOf(m[3], m[4], m[5]); }
+    }
+    if (!kind) return;
+    const value = round2(String(amt).replace(/,/g, ''));
+    desc = desc.trim().slice(0, 80);
+    if (!(value > 0) || !desc) return;
+    if (payees.some(p => desc.toLowerCase().includes(p))) return; // a bill: already counted as a commitment
+    const key = date + '|' + value + '|' + desc;
+    if (state.seen.includes(key)) return;
+    const cat = (CAT_RULES.find(([re]) => re.test(desc)) || [null, 'Other'])[1];
+    state.txs.push({ id: newId(), date, desc, amount: value, type: 'expense', cat, accountId: '' });
+    state.seen.push(key);
+    spendAdded++;
+  });
+  if (added || spendAdded) { renderAll(); save(); }
+  const parts = [];
+  if (added) parts.push('ticked ' + added + ' bills');
+  if (spendAdded) parts.push('added ' + spendAdded + ' purchases to spending');
+  msg.textContent = parts.length ? 'From bank emails: ' + parts.join(', ') + '. Edit or delete any that are wrong.' : 'Nothing new from bank emails.';
 }
 $('excel-btn').addEventListener('click', () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
