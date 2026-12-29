@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monthly Money</title>
+<title>Money Moves</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#6d4cff">
@@ -157,6 +157,34 @@ details.add-cm[open] summary{margin-bottom:4px}
 .hb-box b{font-size:16px;font-variant-numeric:tabular-nums}
 .hb-meta{font-size:12px;opacity:.75;margin-top:12px}
 .tiles .tile::before{display:block}
+/* Light pastel theme (overrides the dark-mode rules above) */
+:root:not([data-x]){
+  --bg:#fff6fa; --surface:#ffffff; --ink:#3d2b52; --muted:#8c7ba3; --line:#f1e6f3;
+  --accent:#a98bf5; --accent-soft:#f3edff; --on-accent:#ffffff;
+  --spend:#f0896b; --commit:#8f7ae6; --save:#49bf97;
+  --glow1:#ffe0ef; --glow2:#dff7ff; color-scheme:light;
+}
+body{background:radial-gradient(900px 500px at 0% -10%,#ffe0ef,transparent 60%),radial-gradient(900px 500px at 100% 0%,#dff7ff,transparent 55%),#fff6fa;color:var(--ink)}
+.card{background:#ffffff;border:1px solid #f3e9f5;border-radius:20px;box-shadow:0 14px 30px -22px rgba(120,80,170,.35)}
+h1{background:linear-gradient(90deg,#8f7ae6,#f0896b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tile.hero,.hero-bal{background:linear-gradient(135deg,#e4d8ff,#ffd9ea);color:var(--ink);border:0}
+.hero-bal .hb-box{background:rgba(255,255,255,.7)}
+.hero-bal .hb-label,.hero-bal .hb-meta,.hb-box span{opacity:.8}
+.hb-val{color:var(--ink)}
+.tabs{background:#ffffff;border:1px solid #f3e9f5}
+.tabs button[aria-selected="true"]{background:linear-gradient(135deg,#b9a4ff,#ffb3d1);color:#3d2b52}
+.tabs button{color:var(--muted)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;align-self:center}
+.pill.paid{background:#dff8ee;color:#23855f}
+.pill.unpaid{background:#ffe8dc;color:#b8532c}
+.pill.end{background:#eee9f6;color:#6d6382}
+.pill.off{background:#f4f1f8;color:#9a92ab}
+.cm-row.off,.cm-row.end{opacity:.7}
+.cm-row.paid b{text-decoration:line-through;opacity:.6}
+h3.cm-sec{font-family:var(--display);font-size:15px;margin:18px 0 6px;color:var(--muted)}
+h3.cm-sec span{background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px}
+.chart-wrap>summary{cursor:pointer;list-style:none}
+.chart-wrap>summary::-webkit-details-marker{display:none}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -165,7 +193,7 @@ details.add-cm[open] summary{margin-bottom:4px}
 
   <header>
     <div>
-      <div class="brand"><img src="logo.png" alt="Money Moves logo" class="logo"><h1>Monthly Money</h1></div>
+      <div class="brand"><img src="logo.png" alt="Money Moves logo" class="logo"><h1>Money Moves</h1></div>
       <p class="sub">Spending, commitments and what you actually keep each month.</p>
     </div>
     <div class="month" role="group" aria-label="Choose month">
@@ -223,7 +251,7 @@ details.add-cm[open] summary{margin-bottom:4px}
       <div class="card">
         <h2>Monthly commitments</h2>
         <p class="meta" style="margin:-6px 0 10px">Tick each month once you have paid it.</p>
-        <ul class="list" id="cm-list"></ul>
+        <div id="cm-list"></div>
         <details class="add-cm"><summary>+ Add a commitment</summary>
         <form id="cm-form" class="row" style="margin-top:12px">
           <input id="cm-name" type="text" maxlength="60" placeholder="Rent, loan, phone plan" aria-label="Commitment name" required style="flex:1 1 150px">
@@ -257,14 +285,19 @@ details.add-cm[open] summary{margin-bottom:4px}
     </div>
   </section>
 
-  <section class="card goal" id="goal" aria-label="Savings goal"></section>
-
-  <section class="card">
-    <h2>Last six months: left to save</h2>
-    <div id="chart"></div>
+  <section class="card" id="upcoming" data-tab="home" aria-label="Upcoming payments">
+    <h2>📅 Upcoming payments</h2>
+    <div id="upcoming-list"></div>
   </section>
 
-  <details class="card" id="howto" data-tab="home">
+  <section class="card goal" id="goal" aria-label="Savings goal"></section>
+
+  <details class="card chart-wrap">
+    <summary><h2 style="display:inline">Last six months: left to save</h2></summary>
+    <div id="chart"></div>
+  </details>
+
+  <details class="card" id="howto" data-tab="home" hidden>
     <summary>How to use this app</summary>
     <ol class="howto-steps">
       <li><b>Add your accounts.</b> Go to <i>Commitments</i> and add each bank or e-wallet you use, such as TNG. Add an opening balance if you want balances to be right.</li>
@@ -307,6 +340,11 @@ details.add-cm[open] summary{margin-bottom:4px}
           <button type="button" id="import-btn">Import</button>
         </div>
         <p class="msg" id="backup-msg" role="alert"></p>
+        <div class="row" style="margin-top:14px">
+          <button type="button" id="excel-btn">📊 Export to Excel (CSV)</button>
+          <button type="button" id="wipe-btn" class="danger">🗑 Delete all data</button>
+        </div>
+        <p class="msg" id="wipe-msg" role="alert"></p>
       </div>
 
       <div>
@@ -445,6 +483,7 @@ function renderAll() {
   renderTiles();
   renderTxs();
   renderCommits();
+  renderUpcoming();
   renderAccounts();
   renderGoal();
   renderChart();
@@ -453,9 +492,7 @@ function renderSelects() {
   const keep = id => $(id).value;
   const prevCat = keep('tx-cat'), prevTx = keep('tx-acc'), prevCm = keep('cm-acc');
   $('tx-cat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
-  const accOpts = state.accounts.length
-    ? state.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')
-    : '<option value="">Add an account first</option>';
+  const accOpts = '<option value="">No account (optional)</option>' + state.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   $('tx-acc').innerHTML = accOpts;
   $('cm-acc').innerHTML = accOpts;
   if (prevCat) $('tx-cat').value = prevCat;
@@ -507,17 +544,46 @@ function renderTxs() {
   }).join('') : '<li class="empty">Nothing logged this month yet. Add your first spending above.</li>';
 }
 function renderCommits() {
-  $('cm-list').innerHTML = state.commitments.length ? state.commitments.map(c => {
-    const acc = state.accounts.find(a => a.id === c.accountId);
+  const groups = { active: [], paid: [], done: [] };
+  state.commitments.forEach(c => {
+    if (c.endMonth && cur > c.endMonth) groups.done.push(c);
+    else if (c.createdMonth && cur < c.createdMonth) return;
+    else if (!c.optional && !dueIn(cur, c)) groups.active.push(c);
+    else if (isPaid(cur, c.id)) groups.paid.push(c);
+    else groups.active.push(c);
+  });
+  const monthText = k => k ? monthShort(k) + ' ' + k.slice(0, 4) : '';
+  const row = (c, kind) => {
     const paid = isPaid(cur, c.id);
-    return `<li class="item">
-      <input type="checkbox" data-paid="${esc(c.id)}" ${paid ? 'checked' : ''} ${c.optional || dueIn(cur, c) ? '' : 'disabled'} aria-label="Paid: ${esc(c.name)}" style="width:18px;height:18px;accent-color:var(--commit);flex:none">
-      <div class="grow"><b style="${paid ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(c.name)}</b>
-        <span class="meta">${c.optional ? 'Only when paid · ' : ''}${c.every > 1 ? 'Every ' + c.every + ' months · ' : ''}${!c.optional && !dueIn(cur, c) ? 'Not due this month · ' : ''}${c.dueDay ? 'Due day ' + esc(c.dueDay) + ' · ' : ''}${esc(acc ? acc.name : 'No account')}</span></div>
+    const due = c.optional || dueIn(cur, c);
+    const acc = state.accounts.find(a => a.id === c.accountId);
+    const st = kind === 'done' ? ['Ended', 'end'] : !due ? ['Not due', 'off'] : paid ? ['Paid', 'paid'] : ['Unpaid', 'unpaid'];
+    const freq = c.optional ? 'Only when I pay' : c.every > 1 ? 'Every ' + c.every + ' months' : 'Monthly';
+    const range = [c.createdMonth ? 'from ' + monthText(c.createdMonth) : '', c.endMonth ? 'to ' + monthText(c.endMonth) : ''].filter(Boolean).join(' ');
+    const meta = [freq, c.dueDay ? 'due day ' + c.dueDay : '', range, acc ? acc.name : ''].filter(Boolean).join(' · ');
+    return `<li class="item cm-row ${st[1]}">
+      <input type="checkbox" data-paid="${esc(c.id)}" ${paid ? 'checked' : ''} ${due && kind !== 'done' ? '' : 'disabled'} aria-label="Paid: ${esc(c.name)}">
+      <div class="grow"><b>${esc(c.name)}</b><span class="meta">${esc(meta)}</span></div>
+      <span class="pill ${st[1]}">${st[0]}</span>
       <span class="amt">${esc(fmt(c.amount))}</span>
       <button type="button" class="del" data-del-cm="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button>
     </li>`;
-  }).join('') : '<li class="empty">No commitments yet. Add rent, loans and subscriptions so they count every month.</li>';
+  };
+  const section = (title, list, kind) => `<h3 class="cm-sec">${title} <span>${list.length}</span></h3>` +
+    (list.length ? `<ul class="list">${list.map(c => row(c, kind)).join('')}</ul>` : '<p class="empty">Nothing here this month.</p>');
+  $('cm-list').innerHTML = state.commitments.length
+    ? section('Active', groups.active, 'active') + section('Paid', groups.paid, 'paid') + section('Completed', groups.done, 'done')
+    : '<p class="empty">No commitments yet. Add rent, loans and subscriptions so they count every month.</p>';
+}
+function renderUpcoming() {
+  const list = state.commitments
+    .filter(c => !(c.endMonth && cur > c.endMonth) && !(c.createdMonth && cur < c.createdMonth))
+    .filter(c => !c.optional && dueIn(cur, c) && !isPaid(cur, c.id))
+    .sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99))
+    .slice(0, 3);
+  $('upcoming-list').innerHTML = list.length
+    ? `<ul class="list">${list.map(c => `<li class="item"><div class="grow"><b>${esc(c.name)}</b><span class="meta">${c.dueDay ? 'Due day ' + esc(c.dueDay) : 'Monthly'}</span></div><span class="amt">${esc(fmt(c.amount))}</span></li>`).join('')}</ul>`
+    : '<p class="empty">Nothing else due this month. Well done!</p>';
 }
 function renderAccounts() {
   const bal = balances();
@@ -832,7 +898,7 @@ $('reset-btn').addEventListener('click', e => {
 });
 
 const TAB_OF = {'Add spending or income':'spend','Transactions this month':'spend','Income this month':'home','Savings (tabung) this month':'home','Where the money goes':'home','Monthly commitments':'commit','Bank accounts and wallets':'commit','Last six months: left to save':'home'};
-const TABS = [['home','Overview'],['spend','Spending'],['commit','Commitments'],['settings','Settings']];
+const TABS = [['home','Overview'],['spend','Transactions'],['commit','Commitments'],['settings','Settings']];
 function showView(v) {
   document.querySelectorAll('[data-tab]').forEach(el => { el.hidden = el.dataset.tab !== v; });
   document.querySelectorAll('.tabs [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
@@ -938,6 +1004,38 @@ async function checkBankEmails() {
   if (added) { renderAll(); save(); }
   msg.textContent = added ? 'Ticked ' + added + ' from bank emails. Untick any that are wrong.' : 'Nothing new to tick from bank emails.';
 }
+$('excel-btn').addEventListener('click', () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['Date', 'Type', 'Description', 'Category', 'Account', 'Amount (' + state.currency + ')'].map(q).join(',')];
+  state.txs.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(t => {
+    const acc = state.accounts.find(a => a.id === t.accountId);
+    lines.push([t.date, t.type, t.desc, t.cat, acc ? acc.name : '', (+t.amount || 0).toFixed(2)].map(q).join(','));
+  });
+  lines.push('');
+  lines.push(['Month', 'Income', 'Commitments paid', 'Spending', 'Tabung', 'Left'].map(q).join(','));
+  const months = [...new Set([...Object.keys(state.incomes), ...Object.keys(state.paid), ...Object.keys(state.savings || {}), ...state.txs.map(t => t.date.slice(0, 7))])].sort();
+  months.forEach(k => {
+    const s = stats(k);
+    lines.push([k, s.income, commitTotal(k), s.spend, s.saved, s.left].map(v => q(typeof v === 'number' ? v.toFixed(2) : v)).join(','));
+  });
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'monthly-money.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('CSV downloaded. Open it in Excel.');
+});
+$('wipe-btn').addEventListener('click', () => {
+  if (!confirmArm('wipe')) { flashMsg('wipe-msg', 'Press Delete all data again to confirm. This cannot be undone.'); return; }
+  state = blank();
+  renderAll();
+  save();
+  flashMsg('wipe-msg', 'All data deleted.');
+  toast('All data deleted.');
+});
 $('tabung-form').addEventListener('submit', e => {
   e.preventDefault();
   const v = round2($('tabung-input').value);
