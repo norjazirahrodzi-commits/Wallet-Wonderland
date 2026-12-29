@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monthly Money</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#6d4cff">
 <meta name="description" content="Personal monthly budget and savings tracker. Log spending and income by bank account and category, tick off fixed monthly commitments such as rent and subscriptions, see what is left to save, follow a savings goal and six-month history.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,6 +110,9 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
 .tabs button{border:0;background:transparent;border-radius:999px;padding:8px 18px;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 [hidden]{display:none!important}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:72px;height:72px;border-radius:18px;object-fit:cover;box-shadow:0 10px 24px -12px rgba(70,40,200,.5);flex:none}
+@media (max-width:480px){.logo{width:56px;height:56px}}
 .howto-steps{display:grid;gap:10px;padding-left:22px;margin:4px 0 12px}
 .howto-steps li::marker{color:var(--accent);font-weight:700}
 </style>
@@ -117,7 +123,7 @@ h1{background:linear-gradient(90deg,var(--accent),var(--spend));-webkit-backgrou
 
   <header>
     <div>
-      <h1>Monthly Money</h1>
+      <div class="brand"><img src="logo.png" alt="Money Moves logo" class="logo"><h1>Monthly Money</h1></div>
       <p class="sub">Spending, commitments and what you actually keep each month.</p>
     </div>
     <div class="month" role="group" aria-label="Choose month">
