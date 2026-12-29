@@ -183,6 +183,24 @@ h1{background:linear-gradient(90deg,#8f7ae6,#f0896b);-webkit-background-clip:tex
 .cm-row.paid b{text-decoration:line-through;opacity:.6}
 h3.cm-sec{font-family:var(--display);font-size:15px;margin:18px 0 6px;color:var(--muted)}
 h3.cm-sec span{background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px}
+.tiles .tile:nth-child(2),.tiles .tile:nth-child(3){display:none}
+.spend-bar{grid-column:1/-1}
+.stack-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--line);margin:12px 0}
+.stack-bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tx-form{display:grid;gap:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--accent-soft);border-radius:999px;padding:5px;gap:5px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:10px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 6px 16px -10px rgba(120,80,170,.5)}
+.tx-lab{display:grid;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
+.tx-big{font-family:var(--display);font-size:32px;font-weight:700;padding:12px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;color:var(--ink)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent)}
+.tx-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tx-save{padding:14px;font-size:16px;border-radius:999px}
+@media (max-width:520px){.tx-two{grid-template-columns:1fr}}
 .chart-wrap>summary{cursor:pointer;list-style:none}
 .chart-wrap>summary::-webkit-details-marker{display:none}
 </style>
@@ -211,18 +229,35 @@ h3.cm-sec span{background:var(--accent-soft);color:var(--ink);border-radius:999p
   <section class="grid2">
     <div class="stack">
       <div class="card">
-        <h2>Add spending or income</h2>
-        <form id="tx-form" class="row">
-          <select id="tx-type" aria-label="Type">
+        <h2>➕ Add transaction</h2>
+        <form id="tx-form" class="tx-form">
+          <div class="seg" role="group" aria-label="Transaction type">
+            <button type="button" data-kind="income" aria-pressed="false">💚 Money In</button>
+            <button type="button" data-kind="expense" aria-pressed="true">💗 Money Out</button>
+          </div>
+          <select id="tx-type" hidden>
             <option value="expense">Spending</option>
             <option value="income">Income</option>
           </select>
-          <input id="tx-date" type="date" aria-label="Date" required>
-          <input id="tx-desc" type="text" maxlength="80" placeholder="What was it for?" aria-label="Description" required style="flex:1 1 170px">
-          <input id="tx-amount" type="number" step="0.01" min="0" placeholder="0.00" aria-label="Amount" required style="width:120px">
-          <select id="tx-cat" aria-label="Category"></select>
-          <select id="tx-acc" aria-label="Bank or wallet"></select>
-          <button class="primary" type="submit">Add</button>
+          <label class="tx-lab">Amount (RM)
+            <input id="tx-amount" class="tx-big" type="number" step="0.01" min="0" placeholder="0.00" aria-label="Amount" required>
+          </label>
+          <label class="tx-lab">Description
+            <input id="tx-desc" type="text" maxlength="80" placeholder="What did you spend on?" aria-label="Description" required>
+          </label>
+          <div class="tx-lab">Category
+            <div class="chips" id="tx-chips" role="group" aria-label="Category"></div>
+          </div>
+          <select id="tx-cat" hidden aria-label="Category"></select>
+          <div class="tx-two">
+            <label class="tx-lab">Date
+              <input id="tx-date" type="date" aria-label="Date" required>
+            </label>
+            <label class="tx-lab">Bank or wallet (optional)
+              <select id="tx-acc" aria-label="Bank or wallet (optional)"></select>
+            </label>
+          </div>
+          <button class="primary tx-save" type="submit">Save transaction</button>
         </form>
         <p id="tx-msg" class="msg" role="alert"></p>
       </div>
@@ -481,6 +516,7 @@ function renderAll() {
   renderSelects();
   $('month-label').textContent = monthLabel(cur);
   renderTiles();
+  renderSpendBar();
   renderTxs();
   renderCommits();
   renderUpcoming();
@@ -488,6 +524,26 @@ function renderAll() {
   renderGoal();
   renderChart();
 }
+const CHIP_ICON = { 'Food': '🍜', 'Transport': '🚗', 'Shopping': '🛍️', 'Bills & utilities': '💡', 'Health': '💊', 'Entertainment': '🎬', 'Travel': '✈️', 'Other': '✨' };
+function renderChips() {
+  const box = $('tx-chips');
+  if (!box) return;
+  const active = $('tx-cat').value || 'Food';
+  box.innerHTML = CATS.filter(c => c !== 'Income').map(c =>
+    `<button type="button" class="chip${c === active ? ' on' : ''}" data-cat="${esc(c)}" aria-pressed="${c === active}">${CHIP_ICON[c] || ''} ${esc(c)}</button>`).join('');
+}
+$('tx-chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  $('tx-cat').value = b.dataset.cat;
+  renderChips();
+});
+document.querySelector('.tx-form .seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-kind]');
+  if (!b) return;
+  $('tx-type').value = b.dataset.kind;
+  document.querySelectorAll('.tx-form .seg [data-kind]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
 function renderSelects() {
   const keep = id => $(id).value;
   const prevCat = keep('tx-cat'), prevTx = keep('tx-acc'), prevCm = keep('cm-acc');
@@ -496,6 +552,7 @@ function renderSelects() {
   $('tx-acc').innerHTML = accOpts;
   $('cm-acc').innerHTML = accOpts;
   if (prevCat) $('tx-cat').value = prevCat;
+  renderChips();
   if (prevTx && state.accounts.some(a => a.id === prevTx)) $('tx-acc').value = prevTx;
   if (prevCm && state.accounts.some(a => a.id === prevCm)) $('cm-acc').value = prevCm;
   $('income-hint').textContent = `Default income: ${fmt(state.defaultIncome)}. Leave empty to use it.`;
@@ -515,8 +572,8 @@ function renderTiles() {
       <div class="hb-label">Available balance</div>
       <div class="hb-val">${esc(fmt(leftNow))}</div>
       <div class="hb-row">
-        <div class="hb-box"><span>💚 Money in</span><b>${esc(fmt(s.income))}</b></div>
-        <div class="hb-box"><span>💗 Money out</span><b>${esc(fmt(outNow))}</b></div>
+        <div class="hb-box"><span>💚 Income</span><b>${esc(fmt(s.income))}</b></div>
+        <div class="hb-box"><span>💗 Spending</span><b>${esc(fmt(s.spend))}</b></div>
       </div>
       <div class="hb-meta">${leftPct.toFixed(1)}% of income now · ${esc(fmt(unpaidBills))} still to pay</div>
     </div>
@@ -528,6 +585,25 @@ function renderTiles() {
       <div class="meta">${paidCount()} of ${state.commitments.length} paid this month</div></div>
     <div class="card tile"><div class="label">🐷 Savings (tabung)</div><div class="val" style="color:var(--save)">${esc(fmt(saved))}</div>
       <div class="meta">Put in your tabung this month</div></div>`;
+}
+function renderSpendBar() {
+  const s = stats(cur);
+  const due = state.commitments.filter(c => c.optional ? isPaid(cur, c.id) : dueIn(cur, c));
+  const paidBills = due.filter(c => isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
+  const unpaidBills = due.filter(c => !isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
+  const inc = s.income || 0;
+  const used = paidBills + unpaidBills + s.spend + (s.saved || 0);
+  const parts = [
+    ['Commitments paid', paidBills, 'var(--commit)'],
+    ['Still to pay', unpaidBills, '#d9ccff'],
+    ['Spending', s.spend, 'var(--spend)'],
+    ['Tabung', s.saved || 0, 'var(--save)'],
+    ['Left', Math.max(0, inc - used), '#bdf0dc'],
+  ];
+  const denom = Math.max(inc, used, 1);
+  const bar = parts.filter(p => p[1] > 0).map(p => `<i title="${esc(p[0])}" style="width:${(p[1] / denom * 100).toFixed(1)}%;background:${p[2]}"></i>`).join('');
+  const legend = parts.map(p => `<span><i style="background:${p[2]}"></i>${esc(p[0])} ${esc(fmt(p[1]))}</span>`).join('');
+  $('tiles').insertAdjacentHTML('beforeend', `<div class="card spend-bar"><h2>💸 Where your money goes</h2><div class="stack-bar" role="img" aria-label="Breakdown of income">${bar}</div><div class="legend">${legend}</div></div>`);
 }
 function renderTxs() {
   const list = monthTxs(cur).sort((a, b) => b.date.localeCompare(a.date));
