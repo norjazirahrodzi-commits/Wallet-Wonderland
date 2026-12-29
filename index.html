@@ -565,6 +565,7 @@ function flush() {
         localStorage.setItem(KEY, JSON.stringify(payload));
       }
       setStatus('Saved at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+      toast('Saved ✓');
     } catch (e) {
       setStatus('Could not save. Check your connection; your last saved copy is still safe.');
       toast('Could not save your changes. Check your connection and try again.', true);
