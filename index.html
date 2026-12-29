@@ -494,6 +494,13 @@ function stats(k) {
   return { income, spend, commit, paidBills, saved, left, extraIn, rate: income > 0 ? left / income * 100 : 0 };
 }
 function hasData(k) { return (k in state.incomes) || monthTxs(k).length > 0 || (k in state.paid); }
+// Balance carried from earlier months (the money from one salary that is still there when the next one arrives).
+function carryIn(k) {
+  const keys = new Set([...Object.keys(state.incomes), ...Object.keys(state.paid), ...state.txs.map(t => t.date.slice(0, 7))]);
+  let sum = 0;
+  keys.forEach(m => { if (m < k) sum += stats(m).left; });
+  return sum;
+}
 function savedSoFar() {
   const keys = new Set([...Object.keys(state.incomes), ...Object.keys(state.paid), ...state.txs.map(t => t.date.slice(0, 7))]);
   if (hasData(cur)) keys.add(cur);
@@ -572,9 +579,10 @@ function renderTiles() {
   const paidBills = due.filter(c => isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
   const unpaidBills = due.filter(c => !isPaid(cur, c.id)).reduce((a, c) => a + (+c.amount || 0), 0);
   const saved = s.saved || 0;
-  const leftNow = s.income - s.spend - paidBills - saved;
+  const carry = carryIn(cur);
+  const leftNow = carry + s.income - s.spend - paidBills - saved;
   const outNow = paidBills + s.spend + saved;
-  const leftPct = s.income > 0 ? leftNow / s.income * 100 : 0;
+  const leftPct = s.income > 0 ? (s.income - s.spend - paidBills - saved) / s.income * 100 : 0;
   $('tiles').innerHTML = `
     <div class="card hero-bal">
       <div class="hb-label">Available balance</div>
@@ -583,7 +591,7 @@ function renderTiles() {
         <div class="hb-box"><span>💚 Income</span><b>${esc(fmt(s.income))}</b></div>
         <div class="hb-box"><span>💗 Spending</span><b>${esc(fmt(s.spend))}</b></div>
       </div>
-      <div class="hb-meta">${leftPct.toFixed(1)}% of income now · ${esc(fmt(unpaidBills))} still to pay</div>
+      <div class="hb-meta">${carry ? esc(fmt(carry)) + ' carried from earlier months · ' : ''}${leftPct.toFixed(1)}% of this month's income · ${esc(fmt(unpaidBills))} still to pay</div>
     </div>
     <div class="card tile"><div class="label">💵 Income</div><div class="val">${esc(fmt(s.income))}</div>
       <div class="meta">${s.extraIn ? 'Includes ' + esc(fmt(s.extraIn)) + ' extra' : 'Salary and extra income'}</div></div>
